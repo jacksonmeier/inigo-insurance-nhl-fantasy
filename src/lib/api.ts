@@ -1,10 +1,11 @@
 // Every read the app makes. Writes go through call() in supabase.ts, which
 // runs the database's rule functions.
 
+import { LEAGUE } from '@shared/league.config.ts'
 import { friendlyMessage, supabase } from './supabase.ts'
 import type {
-  Activity, Alert, Availability, Draft, DraftPick, EspnIssue, Game, GameLogRow, IrStint, PoolPlayer,
-  PositionGroup, RosterPlayer, SeasonTotals, Standing, SyncStatus, Team, TeamDay, TonightLine, Trade,
+  Activity, Alert, Availability, DayLine, Draft, DraftPick, EspnIssue, Game, GameLogRow, IrStint, PlayerBasics,
+  PoolPlayer, PositionGroup, RosterPlayer, SeasonTotals, Standing, SyncStatus, Team, TeamDay, TonightLine, Trade,
   TransactionType, UpcomingGame, Waiver, WaiverClaim, WeekScorer,
 } from './types.ts'
 
@@ -42,6 +43,45 @@ export const fetchTeamDays = () =>
   rows<TeamDay>(supabase.from('team_daily_points').select('*').order('day').order('team_id'))
 
 export const fetchTonight = () => rows<TonightLine>(supabase.from('tonight_lines').select('*'))
+
+/**
+ * Every game a rostered player played on one day (YYYY-MM-DD), with the team
+ * his points went to. A few dozen rows at most.
+ */
+export async function fetchDayLines(day: string): Promise<DayLine[]> {
+  const games = await rows<GameLogRow>(
+    supabase
+      .from('player_game_log')
+      .select('*')
+      .eq('game_date', day)
+      .in('game_type', [...LEAGUE.scoringGameTypes])
+      .not('credited_team_id', 'is', null),
+  )
+  if (games.length === 0) return []
+
+  const players = await rows<PlayerBasics & { id: number; sweater_number: number | null }>(
+    supabase
+      .from('players')
+      .select('id, full_name, position, position_group, sweater_number, headshot_url')
+      .in('id', [...new Set(games.map((game) => game.player_id))]),
+  )
+  const byId = new Map(players.map((player) => [Number(player.id), player]))
+
+  return games.flatMap((game): DayLine[] => {
+    const player = byId.get(Number(game.player_id))
+    if (!player || !game.credited_team_id) return []
+    return [{
+      ...game,
+      credited_team_id: game.credited_team_id,
+      full_name: player.full_name,
+      position: player.position,
+      position_group: player.position_group,
+      sweater_number: player.sweater_number,
+      headshot_url: player.headshot_url,
+      // game.nhl_team is the team he played for that night, not the one he's with now.
+    }]
+  })
+}
 
 // --- Schedule ------------------------------------------------------------------
 

@@ -8,6 +8,7 @@ import AccountPage from './pages/AccountPage.tsx'
 import ActivityPage from './pages/ActivityPage.tsx'
 import AlertsPage from './pages/AlertsPage.tsx'
 import CommissionerPage from './pages/CommissionerPage.tsx'
+import DayPage from './pages/DayPage.tsx'
 import DraftPage from './pages/DraftPage.tsx'
 import HistoryPage from './pages/HistoryPage.tsx'
 import LeaderboardPage from './pages/LeaderboardPage.tsx'
@@ -26,6 +27,7 @@ const router = createHashRouter([
     children: [
       { index: true, element: <LeaderboardPage /> },
       { path: 'tonight', element: <TonightPage /> },
+      { path: 'day/:day', element: <DayPage /> },
       { path: 'history', element: <HistoryPage /> },
       { path: 'team', element: <TeamPage /> },
       { path: 'team/:teamId', element: <TeamPage /> },

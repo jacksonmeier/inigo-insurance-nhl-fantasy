@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import RaceChart, { RaceKey } from '../components/RaceChart.tsx'
 import { Empty, Loaded } from '../components/ui.tsx'
+import { dayPath } from '../lib/day.ts'
 import { formatGameDate, points } from '../lib/format.ts'
 import { winCounts, type Result } from '../lib/history.ts'
 import { useLeague } from '../lib/league.tsx'
@@ -21,6 +23,7 @@ export default function HistoryPage() {
   const league = useLeague()
   const { live, today, season } = useSeasonHistory()
   const [nightsShown, setNightsShown] = useState(NIGHTS_PAGE)
+  const navigate = useNavigate()
 
   return (
     <section>
@@ -48,7 +51,8 @@ export default function HistoryPage() {
               <div className="card">
                 <div className="eyebrow">The race</div>
                 <p className="fine muted" style={{ marginBottom: 12 }}>
-                  Each team's total at the end of every day. Touch the chart to see any day.
+                  Each team's total at the end of every day. Touch the chart to read any day, then tap the
+                  readout to see who scored.
                 </p>
                 <RaceChart
                   days={season.days}
@@ -56,6 +60,7 @@ export default function HistoryPage() {
                   height={250}
                   today={today}
                   label={`Season points by day. ${describeRace(season.lines)}`}
+                  onOpen={(day) => navigate(dayPath(day, today))}
                 />
               </div>
 
@@ -123,7 +128,7 @@ export default function HistoryPage() {
               <div className="card flush">
                 {nights.length === 0 && <Empty title="No finished nights yet">Tonight's winner shows up here tomorrow.</Empty>}
                 {nights.slice(0, nightsShown).map((night) => (
-                  <div key={night.start} className="list-row result">
+                  <Link key={night.start} to={dayPath(night.start, today)} className="list-row result">
                     <div className="grow">
                       <div className="result-when">{nightLabel(night.start, today)}</div>
                       <div className="fine muted">{breakdown(night, league.teamName)}</div>
@@ -132,7 +137,7 @@ export default function HistoryPage() {
                       <b>{teamNames(night.winners, league.teamName)}</b>
                       <span className="points">{points(night.best)}</span>
                     </div>
-                  </div>
+                  </Link>
                 ))}
                 {nights.length > nightsShown && (
                   <div style={{ padding: 12 }}>

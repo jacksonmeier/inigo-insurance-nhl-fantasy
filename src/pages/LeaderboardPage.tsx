@@ -1,10 +1,11 @@
 import { LEAGUE } from '@shared/league.config.ts'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import GameStrip from '../components/GameStrip.tsx'
 import Points from '../components/Points.tsx'
 import RaceChart from '../components/RaceChart.tsx'
 import { Avatar, Empty, Loaded } from '../components/ui.tsx'
 import { fetchStandings, fetchTodaysGames, fetchWeekScorers } from '../lib/api.ts'
+import { dayPath } from '../lib/day.ts'
 import { isLive, points, signed } from '../lib/format.ts'
 import { useLeague } from '../lib/league.tsx'
 import { useLive } from '../lib/live.ts'
@@ -66,6 +67,7 @@ function Games({ games }: { games: Game[] }) {
 function RaceCard() {
   const { today, season } = useSeasonHistory()
   const league = useLeague()
+  const navigate = useNavigate()
   if (!season || season.days.length < 2) return null
 
   const lastNight = season.nights.find((night) => night.final && night.winners.length > 0)
@@ -82,11 +84,13 @@ function RaceCard() {
         height={170}
         today={today}
         label={`Season points by day. ${describeRace(season.lines)}`}
+        onOpen={(day) => navigate(dayPath(day, today))}
       />
       {lastNight && (
         <p className="fine muted" style={{ margin: '10px 0 0' }}>
           {nightLabel(lastNight.start, today)}: {teamNames(lastNight.winners, league.teamName)}{' '}
-          {lastNight.winners.length > 1 ? 'tied for the most points' : 'won the night'} with {points(lastNight.best)}.
+          {lastNight.winners.length > 1 ? 'tied for the most points' : 'won the night'} with {points(lastNight.best)}.{' '}
+          <Link to={dayPath(lastNight.start, today)} className="nowrap">See who scored ›</Link>
         </p>
       )}
     </div>

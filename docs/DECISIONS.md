@@ -82,3 +82,15 @@ Added after the draft. These were built to the one-line descriptions picked from
 | Each team's watchlist is private. Other owners and the commissioner can't see it. | `20260928000100_watchlist.sql` |
 | Owners watching a player are alerted when he's dropped onto waivers, clears waivers, or is released straight to free agency (a temporary IR replacement let go, or a commissioner removal). Not when he's claimed, traded, or moved on or off IR. | same |
 | You can't watch your own players, and a player leaves your watchlist once your team gets him. | same |
+
+## Past days
+
+Added 2026-12-10 from "I want to see who scored how many points, for which team, any day of the season". The details below were decided without asking.
+
+| Decision | Where |
+|---|---|
+| A past day lists only the players whose points counted for a fantasy team that day, including ones who played and scored nothing. Rostered players who had no game, and free agents, aren't listed. | `fetchDayLines` in `src/lib/api.ts` |
+| Teams are ranked by that day's points, and the night's winner gets a "Won" tag. Tonight still puts your own team first. | `src/pages/DayPage.tsx` |
+| A commissioner adjustment made that day shows as a note on the team's card. It isn't added to the day's total, the same as for nightly winners, so the race chart's change for that day can be bigger than the card's total. | same |
+| The strip of days only has days on which some fantasy team got points. Off days are skipped. | `src/components/DayStrip.tsx` |
+| On the race chart, a mouse click opens the day under the pointer. On a phone, touching the chart still just reads it. Tapping the readout it leaves behind opens that day. | `src/components/RaceChart.tsx` |

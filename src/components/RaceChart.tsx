@@ -1,6 +1,7 @@
 // The season race: every team's running total, day by day, one line each.
 // Hover, drag a finger across it, or use the arrow keys to read the totals on
-// any day.
+// any day. Where the chart can open a day, a click, a tap on the readout, or
+// Enter shows who scored that day.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { formatGameDate, formatGameDay, formatGameMonth, points, signed } from '../lib/format.ts'
@@ -24,6 +25,8 @@ type Props = {
   label: string
   /** Marks today's totals as still counting. */
   today?: string
+  /** Shows who scored on a day. */
+  onOpen?: (day: string) => void
 }
 
 const PAD = { top: 10, bottom: 24, left: 34 }
@@ -48,10 +51,13 @@ export function RaceKey({ color }: { color: string }) {
   return <i className="race-key" style={{ background: color }} aria-hidden="true" />
 }
 
-export default function RaceChart({ days, lines, height, label, today }: Props) {
+export default function RaceChart({ days, lines, height, label, today, onOpen }: Props) {
   const wrapper = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [active, setActive] = useState<number | null>(null)
+  // A mouse opens a day with a click on the chart; a finger, which reads the
+  // chart by touching it, with a tap on the readout instead.
+  const pointer = useRef('mouse')
 
   useLayoutEffect(() => {
     const element = wrapper.current
@@ -142,14 +148,20 @@ export default function RaceChart({ days, lines, height, label, today }: Props) 
 
   const move = (index: number | null) => setActive(index === null ? null : Math.max(0, Math.min(days.length - 1, index)))
 
-  const locate = (event: PointerEvent<HTMLDivElement>) => {
-    if (!layout || !wrapper.current) return
-    const px = event.clientX - wrapper.current.getBoundingClientRect().left
-    let nearest = 0
+  /** The day nearest a point on screen. */
+  const nearest = (clientX: number) => {
+    if (!layout || !wrapper.current) return null
+    const px = clientX - wrapper.current.getBoundingClientRect().left
+    let found = 0
     layout.xs.forEach((x, i) => {
-      if (Math.abs(x - px) < Math.abs(layout.xs[nearest] - px)) nearest = i
+      if (Math.abs(x - px) < Math.abs(layout.xs[found] - px)) found = i
     })
-    setActive(nearest)
+    return found
+  }
+
+  const locate = (event: PointerEvent<HTMLDivElement>) => {
+    const index = nearest(event.clientX)
+    if (index !== null) setActive(index)
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -164,6 +176,9 @@ export default function RaceChart({ days, lines, height, label, today }: Props) 
       move(next)
     } else if (event.key === 'Escape') {
       setActive(null)
+    } else if (event.key === 'Enter' && onOpen) {
+      event.preventDefault()
+      onOpen(days[current])
     }
   }
 
@@ -181,8 +196,19 @@ export default function RaceChart({ days, lines, height, label, today }: Props) 
     return { left: x, bottom: 'calc(100% + 8px)', transform: `translateX(${(-share * 100).toFixed(1)}%)` }
   }
 
+  // On the readout, a finger opens the day rather than moving to another one.
+  const keep = (event: PointerEvent) => event.stopPropagation()
   const readout = active !== null && layout ? (
-    <div className="race-tip" style={readoutPlace(active)}>
+    <div
+      className={onOpen ? 'race-tip openable' : 'race-tip'}
+      style={readoutPlace(active)}
+      onPointerDown={onOpen ? keep : undefined}
+      onPointerMove={onOpen ? keep : undefined}
+      onClick={onOpen ? (event) => {
+        event.stopPropagation()
+        onOpen(days[active])
+      } : undefined}
+    >
       <div className="when">
         {formatGameDay(days[active])}
         {days[active] === today ? ' · so far' : ''}
@@ -197,19 +223,28 @@ export default function RaceChart({ days, lines, height, label, today }: Props) 
             <span className="dim">{signed(line.totals[active] - (active > 0 ? line.totals[active - 1] : 0))}</span>
           </div>
         ))}
+      {onOpen && <span className="go">Who scored ›</span>}
     </div>
   ) : null
 
   return (
     <div
       ref={wrapper}
-      className="race"
+      className={onOpen ? 'race openable' : 'race'}
       style={{ height }}
       tabIndex={0}
       role="group"
       aria-roledescription="chart"
-      aria-label={label}
-      onPointerDown={locate}
+      aria-label={onOpen ? `${label} Press Enter to see who scored on the day you're on.` : label}
+      onPointerDown={(event) => {
+        pointer.current = event.pointerType
+        locate(event)
+      }}
+      onClick={(event) => {
+        if (!onOpen || pointer.current !== 'mouse') return
+        const index = nearest(event.clientX)
+        if (index !== null) onOpen(days[index])
+      }}
       onPointerMove={(event) => {
         if (event.pointerType === 'mouse' || event.buttons > 0) locate(event)
       }}

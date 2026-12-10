@@ -2,15 +2,17 @@
 // with his game and his stats as they happen.
 
 import { useState } from 'react'
+import DayStrip from '../components/DayStrip.tsx'
 import GameStrip from '../components/GameStrip.tsx'
 import PlayerLine from '../components/PlayerLine.tsx'
 import PlayerSheet from '../components/PlayerSheet.tsx'
 import Points from '../components/Points.tsx'
 import { Empty, Loaded } from '../components/ui.tsx'
 import { fetchNextGame, fetchTodaysGames, fetchTonight } from '../lib/api.ts'
-import { formatGameDay, gameTime, isFinal, isLive, periodLabel, points } from '../lib/format.ts'
+import { formatGameDay, gameTime, isFinal, isLive, periodLabel, points, statLine } from '../lib/format.ts'
 import { useLeague } from '../lib/league.tsx'
 import { useLive } from '../lib/live.ts'
+import { useSeasonHistory } from '../lib/season.ts'
 import type { Team, TonightLine } from '../lib/types.ts'
 
 const TONIGHT_TABLES = ['player_game_points', 'games', 'roster_entries', 'player_injuries']
@@ -23,27 +25,6 @@ function gameLine(line: TonightLine) {
   if (isLive(line.game_state)) return `${versus} · ${periodLabel(line.period)}`
   if (isFinal(line.game_state)) return `${versus} · Final`
   return line.start_time_utc ? `${versus} · ${gameTime(line.start_time_utc)}` : versus
-}
-
-const DECISIONS: Record<string, string> = { W: 'W', L: 'L', O: 'OTL' }
-
-// A number stays on the same line as its stat.
-const stat = (count: number, label: string) => `${count} ${label}`
-
-/** "1 G · 2 A · 4 SOG · 3 HIT" for a skater, "31 SV · 2 GA · W" for a goalie. */
-function statLine(line: TonightLine) {
-  if (line.position_group === 'G') {
-    const decision = line.decision ? DECISIONS[line.decision] : null
-    return [stat(line.saves, 'SV'), stat(line.goals_against, 'GA'), decision, line.shutout && 'Shutout']
-      .filter(Boolean)
-      .join(' · ')
-  }
-  const extras: [number, string][] = [
-    [line.power_play_points, 'PPP'], [line.shorthanded_points, 'SHP'], [line.shots, 'SOG'], [line.hits, 'HIT'],
-    [line.blocked_shots, 'BLK'],
-  ]
-  return [stat(line.goals, 'G'), stat(line.assists, 'A'), ...extras.filter(([n]) => n > 0).map(([n, label]) => stat(n, label))]
-    .join(' · ')
 }
 
 // Live games first, then the ones still to come in start order, then the finished.
@@ -137,10 +118,12 @@ export default function TonightPage() {
   const games = useLive(fetchTodaysGames, [], ['games'])
   const noGames = games.data !== undefined && games.data.length === 0
   const next = useLive(fetchNextGame, [], ['games'], { paused: !noGames })
+  const { today, season } = useSeasonHistory()
 
   return (
     <section>
       <h1>Tonight</h1>
+      {season && <DayStrip days={season.days} selected={today} today={today} />}
 
       {games.data && games.data.length > 0 && <GameStrip games={games.data} />}
 

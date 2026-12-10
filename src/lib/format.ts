@@ -1,5 +1,7 @@
 // How numbers, times and game states are shown.
 
+import type { PositionGroup } from './types.ts'
+
 const dayAndTime = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 const timeOnly = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 const dateOnly = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
@@ -129,3 +131,63 @@ export const initials = (name: string) =>
 
 export const GROUP_NAMES = { F: 'Forwards', D: 'Defense', G: 'Goalie' } as const
 export const GROUP_NOUN = { F: 'forward', D: 'defenseman', G: 'goalie' } as const
+
+const DECISIONS: Record<string, string> = { W: 'W', L: 'L', O: 'OTL' }
+
+// A number stays on the same line as its stat.
+const stat = (count: number, label: string) => `${count} ${label}`
+
+type GameStats = {
+  position_group: PositionGroup
+  goals: number
+  assists: number
+  power_play_points: number
+  shorthanded_points: number
+  shots: number
+  hits: number
+  blocked_shots: number
+  decision: 'W' | 'L' | 'O' | null
+  saves: number
+  goals_against: number
+  shutout: boolean
+}
+
+/** "1 G · 2 A · 4 SOG · 3 HIT" for a skater, "31 SV · 2 GA · W" for a goalie. */
+export function statLine(line: GameStats) {
+  if (line.position_group === 'G') {
+    const decision = line.decision ? DECISIONS[line.decision] : null
+    return [stat(line.saves, 'SV'), stat(line.goals_against, 'GA'), decision, line.shutout && 'Shutout']
+      .filter(Boolean)
+      .join(' · ')
+  }
+  const extras: [number, string][] = [
+    [line.power_play_points, 'PPP'], [line.shorthanded_points, 'SHP'], [line.shots, 'SOG'], [line.hits, 'HIT'],
+    [line.blocked_shots, 'BLK'],
+  ]
+  return [stat(line.goals, 'G'), stat(line.assists, 'A'), ...extras.filter(([n]) => n > 0).map(([n, label]) => stat(n, label))]
+    .join(' · ')
+}
+
+/** How a player's game went, from his side: "vs TOR · W 4–2", "@ MTL · L 1–3". */
+export function gameResult(game: {
+  is_home: boolean
+  opponent: string
+  game_state: string
+  home_score: number | null
+  away_score: number | null
+}) {
+  const versus = `${game.is_home ? 'vs' : '@'} ${game.opponent}`
+  if (isLive(game.game_state)) return `${versus} · Live`
+  const ours = game.is_home ? game.home_score : game.away_score
+  const theirs = game.is_home ? game.away_score : game.home_score
+  if (!isFinal(game.game_state) || ours == null || theirs == null) return versus
+  return `${versus} · ${ours > theirs ? 'W' : 'L'} ${ours}–${theirs}`
+}
+
+const weekdayOnly = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
+
+/** The weekday of a game date: "Tue". */
+export function formatWeekday(date: string) {
+  const [year, month, day] = date.split('-').map(Number)
+  return weekdayOnly.format(new Date(year, month - 1, day))
+}

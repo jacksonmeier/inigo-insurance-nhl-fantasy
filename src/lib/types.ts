@@ -86,6 +86,10 @@ export type GameLogRow = {
   game_date: string
   start_time_utc: string
   game_state: string
+  home_team: string
+  away_team: string
+  home_score: number | null
+  away_score: number | null
   nhl_team: string
   opponent: string
   is_home: boolean
@@ -309,6 +313,12 @@ export type TonightLine = PlayerBasics & {
   credited_team_id: string | null
   injury_status: string | null
   injury_description: string | null
+}
+
+/** One player's game on a past day, with whose points it was. Only lines credited to a fantasy team. */
+export type DayLine = GameLogRow & PlayerBasics & {
+  sweater_number: number | null
+  credited_team_id: string
 }
 
 /** A player's totals for a season: this one from player_season_totals, last one from player_season_stats. */
