@@ -207,15 +207,37 @@ export type NhlGoalieSeason = {
   shutouts: number
 }
 
+// The stats API serves at most 100 rows a request and refuses limit=-1, so a
+// report comes in pages. It also refuses any query that isn't in the shape the
+// NHL.com stats pages send: both is* flags, a sort, a start, and the season as
+// a range. Sorting by player id keeps the pages from overlapping or skipping.
+const STATS_PAGE_SIZE = 100
+// About 1,000 skaters play in a season, so this is far more than enough. It
+// only stops a loop if the API ever ignores start.
+const STATS_MAX_PAGES = 30
+
 // A player traded mid-season still gets one row covering the whole season.
-function seasonReport<T>(report: string, season: number, gameType: number, options?: FetchOptions): Promise<T[]> {
-  const query = new URLSearchParams({
-    limit: '-1',
-    cayenneExp: `seasonId=${season} and gameTypeId=${gameType}`,
-  })
-  return fetchJson<{ data: T[] }>(`${STATS_API}/${report}?${query}`, { timeoutMs: 30_000, ...options }).then(
-    (response) => response.data ?? [],
-  )
+async function seasonReport<T>(report: string, season: number, gameType: number, options?: FetchOptions): Promise<T[]> {
+  const rows: T[] = []
+  for (let page = 0; page < STATS_MAX_PAGES; page++) {
+    const query = new URLSearchParams({
+      isAggregate: 'false',
+      isGame: 'false',
+      sort: JSON.stringify([{ property: 'playerId', direction: 'ASC' }]),
+      start: String(page * STATS_PAGE_SIZE),
+      limit: String(STATS_PAGE_SIZE),
+      cayenneExp: `gameTypeId=${gameType} and seasonId<=${season} and seasonId>=${season}`,
+    })
+    const response = await fetchJson<{ data?: T[]; total?: number }>(`${STATS_API}/${report}?${query}`, {
+      timeoutMs: 30_000,
+      ...options,
+    })
+    const data = response.data ?? []
+    rows.push(...data)
+    const done = data.length < STATS_PAGE_SIZE || (typeof response.total === 'number' && rows.length >= response.total)
+    if (done) return rows
+  }
+  throw new Error(`The stats API kept sending pages of ${report} past ${STATS_MAX_PAGES * STATS_PAGE_SIZE} rows.`)
 }
 
 export const getSkaterSeasons = (season: number, gameType = 2, options?: FetchOptions) =>
