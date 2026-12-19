@@ -75,6 +75,8 @@ npx supabase secrets set CRON_SECRET=$CRON_SECRET
 npx supabase functions deploy sync
 ```
 
+To have every push to `main` deploy it from then on, create a Supabase access token (**Account → Access Tokens**) and add it to the GitHub repo as a secret named `SUPABASE_ACCESS_TOKEN` (**Settings → Secrets and variables → Actions**). The **Deploy to GitHub Pages** workflow then deploys the function after the tests pass. Without the secret it skips that step.
+
 ## 6. Create the accounts and teams, and import the NHL
 
 `league.local.json` lists the 4 owners: email, team name and password. If you don't have one yet, run `npm run setup` once with Docker running to create it (see [LOCAL.md](LOCAL.md)), then edit it.
@@ -140,8 +142,8 @@ Until both secrets are set the workflow does nothing.
 
 | You changed | Run |
 |---|---|
-| A scoring value or league rule in `supabase/functions/_shared/*.config.ts` | `npx supabase functions deploy sync`, then push to `main` |
-| Anything in `supabase/functions/` | `npx supabase functions deploy sync` |
+| A scoring value or league rule in `supabase/functions/_shared/*.config.ts` | Push to `main`. Without the `SUPABASE_ACCESS_TOKEN` secret, also run `npx supabase functions deploy sync` |
+| Anything in `supabase/functions/` | Push to `main`. Without the `SUPABASE_ACCESS_TOKEN` secret, run `npx supabase functions deploy sync` instead |
 | A file in `supabase/migrations/` | `npx supabase db push` |
 | Anything in `src/` | Push to `main` |
 

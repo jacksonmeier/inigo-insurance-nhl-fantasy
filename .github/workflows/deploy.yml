@@ -53,3 +53,37 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # Deploys the sync Edge Function to Supabase once the lint and tests pass, so
+  # a push to main updates it too. Needs one repository secret (Settings >
+  # Secrets and variables > Actions):
+  #   SUPABASE_ACCESS_TOKEN   a Supabase access token (Account > Access Tokens)
+  # Until it's set, this job skips the deploy and leaves a notice.
+  sync-function:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: rlxqdonkaznusyqgqlya
+    steps:
+      - name: Check the secret is set
+        id: check
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::notice::SUPABASE_ACCESS_TOKEN isn't set, so the sync function wasn't deployed. Run npx supabase functions deploy sync yourself."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.check.outputs.ready == 'true'
+
+      - uses: supabase/setup-cli@v3
+        if: steps.check.outputs.ready == 'true'
+        with:
+          version: latest
+
+      - name: Deploy the sync function
+        if: steps.check.outputs.ready == 'true'
+        run: supabase functions deploy sync --project-ref "$SUPABASE_PROJECT_REF" --use-api
